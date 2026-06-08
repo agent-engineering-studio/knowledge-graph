@@ -3,22 +3,31 @@
 <table border="0">
   <tr>
     <td width="240" align="center" valign="top">
-      <a href="https://www.amazon.it/dp/B0GWRWH81M">
+      <a href="https://agentengineering.it/books/knowledge-graph">
         <img src="./assets/book-cover.jpg" alt="AI che Ragiona — copertina del libro" width="220" />
       </a>
     </td>
     <td valign="middle">
       <h2>AI che Ragiona</h2>
-      <p><strong>Costruire Sistemi Intelligenti con Grafi, RAG e Agenti in Produzione con Python, Neo4j e MAF</strong></p>
-      <p><em>Giuseppe Zileni — Hevolus Innovation, 2026</em></p>
+      <p><strong>Da sviluppatore a Solution Architect — Knowledge Graph, Graph-RAG e Agenti Multi-Modello in Produzione con Python, Neo4j, MCP e Microsoft Agent Framework</strong></p>
+      <p><em>Giuseppe Zileni — Edizione 2026 (500+ pagine full color · Paperback · Hardcover · Kindle)</em></p>
       <p>
         <code>Knowledge Graph</code> · <code>Graph-RAG</code> · <code>MCP</code> · <code>Agenti AI</code>
       </p>
       <p>
-        <a href="https://www.amazon.it/dp/B0GWRWH81M">
+        <a href="https://agentengineering.it/books/knowledge-graph">
+          <img src="https://img.shields.io/badge/Scheda%20libro-Agent%20Engineering%20Studio-2196F3?style=for-the-badge" alt="Scheda libro" />
+        </a>
+        <a href="https://www.amazon.it/dp/B0GWRX64Z8">
           <img src="https://img.shields.io/badge/Amazon-Acquista%20il%20libro-FF9900?style=for-the-badge&logo=amazon&logoColor=white" alt="Acquista su Amazon" />
         </a>
       </p>
+      <p>
+        <a href="https://www.amazon.it/dp/B0GWRX64Z8">
+          <img src="./assets/available_at_amazon.png" alt="Available at Amazon" width="180" />
+        </a>
+      </p>
+      <p><sub>⏳ Il libro è in revisione editoriale. I link di acquisto saranno attivati subito dopo la pubblicazione.<br/>Amazon's trademark is used under license from Amazon.com, Inc. or its affiliates.</sub></p>
     </td>
   </tr>
 </table>
