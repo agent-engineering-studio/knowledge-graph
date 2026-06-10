@@ -8,7 +8,7 @@ import tempfile
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
-from api.schemas import IngestRequest
+from api.schemas import IngestJsonRequest, IngestRequest
 from pipeline.ingest import IngestOptions, IngestResult, IngestionPipeline
 from utils.logger import logger
 
@@ -119,6 +119,79 @@ async def upload_and_ingest(
             raise HTTPException(status_code=400, detail=str(exc))
         except Exception as exc:
             logger.error("ingest_error", error=str(exc))
+            raise HTTPException(status_code=500, detail="Ingestion failed")
+
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+    return result
+
+
+@router.post("/ingest/json", response_model=IngestResult)
+async def ingest_json(body: IngestJsonRequest) -> IngestResult:
+    """Ingest a structured JSON document (e.g. a news article).
+
+    Serialises the payload as a plain-text file with title, body, and
+    a trailing metadata block, then runs it through the standard
+    ingestion pipeline. The ``namespace`` field maps to ``thread_id``
+    (the pipeline's partition key).
+
+    Args:
+        body: The structured document to ingest.
+
+    Returns:
+        An ``IngestResult`` summary.
+    """
+    safe_stem = "".join(
+        c if c.isalnum() or c in "-_ " else "_" for c in body.title
+    )[:60].strip() or "article"
+
+    serialised = (
+        f"{body.title}\n\n"
+        f"{body.body}\n\n"
+        "---\n"
+        f"Source: {body.source}\n"
+        f"URL: {body.url}\n"
+        f"Published: {body.published_at.isoformat()}\n"
+    )
+
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            delete=False,
+            suffix=".txt",
+            prefix=safe_stem + "_",
+            mode="w",
+            encoding="utf-8",
+        ) as tmp:
+            tmp.write(serialised)
+            tmp_path = tmp.name
+
+        logger.info(
+            "ingest_json_received",
+            title=body.title,
+            source=body.source,
+            namespace=body.namespace,
+            size=len(serialised),
+            tmp=tmp_path,
+        )
+
+        pipeline = IngestionPipeline()
+        try:
+            result = await pipeline.ingest(
+                file_path=tmp_path,
+                thread_id=body.namespace,
+                options=IngestOptions(skip_existing=body.skip_existing),
+            )
+        except ValueError as exc:
+            logger.error("ingest_json_error", error=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc))
+        except Exception as exc:
+            logger.error("ingest_json_error", error=str(exc))
             raise HTTPException(status_code=500, detail="Ingestion failed")
 
     finally:
