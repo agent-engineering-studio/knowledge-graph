@@ -146,10 +146,6 @@ async def ingest_json(body: IngestJsonRequest) -> IngestResult:
     Returns:
         An ``IngestResult`` summary.
     """
-    safe_stem = "".join(
-        c if c.isalnum() or c in "-_ " else "_" for c in body.title
-    )[:60].strip() or "article"
-
     serialised = (
         f"{body.title}\n\n"
         f"{body.body}\n\n"
@@ -159,12 +155,16 @@ async def ingest_json(body: IngestJsonRequest) -> IngestResult:
         f"Published: {body.published_at.isoformat()}\n"
     )
 
+    # NamedTemporaryFile defaults: random suffix in the OS temp dir. We
+    # deliberately do NOT derive the path from request fields — even a
+    # whitelist-sanitised body field would still trip CodeQL's
+    # "uncontrolled data in path expression" check, and the readable
+    # filename is debug-only (the URL/source live in the file body).
     tmp_path: str | None = None
     try:
         with tempfile.NamedTemporaryFile(
             delete=False,
             suffix=".txt",
-            prefix=safe_stem + "_",
             mode="w",
             encoding="utf-8",
         ) as tmp:
