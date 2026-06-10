@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     REDIS_INDEX_NAME: str = "kg_vectors"
     REDIS_VECTOR_DIM: int = 768
 
+    # LLM provider selection for the extraction stage.
+    # "ollama" (default) keeps the legacy local-inference behaviour.
+    # "anthropic" routes extraction to Claude (Haiku by default).
+    # Embeddings always go to Ollama regardless of this setting.
+    KG_LLM_PROVIDER: str = "ollama"
+
     # Ollama (Inference API locale)
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_LLM_MODEL: str = "llama3"
@@ -26,6 +32,10 @@ class Settings(BaseSettings):
     # Falls back to OLLAMA_LLM_MODEL if not set.
     OLLAMA_EXTRACTION_MODEL: str = ""
     OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
+
+    # Anthropic (used when KG_LLM_PROVIDER=anthropic)
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_EXTRACTION_MODEL: str = "claude-haiku-4-5"
 
     # App
     CHUNK_SIZE: int = 1024

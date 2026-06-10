@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, HttpUrl
 
 
 class IngestRequest(BaseModel):
@@ -10,6 +12,26 @@ class IngestRequest(BaseModel):
 
     file_path: str
     thread_id: str
+    skip_existing: bool = True
+
+
+class IngestJsonRequest(BaseModel):
+    """Body for POST /ingest/json — structured news ingestion.
+
+    Designed for ingesting financial news (or any short structured
+    document) without writing a file to disk on the client side. The
+    server serialises the payload to a .txt file and feeds it through
+    the standard ingestion pipeline.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str
+    body: str
+    url: HttpUrl
+    source: str
+    published_at: datetime
+    namespace: str
     skip_existing: bool = True
 
 
@@ -28,4 +50,8 @@ class HealthResponse(BaseModel):
     status: str
     neo4j: bool
     redis: bool
+    # ``ollama`` stays for backward compatibility with existing clients.
+    # When KG_LLM_PROVIDER=anthropic this field reports the Anthropic
+    # API reachability instead, and ``llm_provider`` identifies which.
     ollama: bool
+    llm_provider: str = "ollama"

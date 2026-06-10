@@ -72,7 +72,9 @@ async def health() -> HealthResponse:
     except Exception as exc:
         logger.warning("health_redis_fail", error=str(exc))
 
-    # Ollama
+    # LLM provider — meaning depends on KG_LLM_PROVIDER. When "anthropic"
+    # we still ping Ollama (because embeddings always run there); the
+    # field name stays "ollama" for backward compat with existing clients.
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
             resp = await client.get(f"{settings.OLLAMA_BASE_URL}/api/tags")
@@ -80,12 +82,19 @@ async def health() -> HealthResponse:
     except Exception as exc:
         logger.warning("health_ollama_fail", error=str(exc))
 
+    # When anthropic is configured as extraction provider, also surface
+    # whether the API key is present (cheap check — no network call).
+    provider = settings.KG_LLM_PROVIDER.lower().strip()
+    if provider == "anthropic" and not settings.ANTHROPIC_API_KEY:
+        logger.warning("health_anthropic_no_key")
+
     all_ok = neo4j_ok and redis_ok and ollama_ok
     return HealthResponse(
         status="healthy" if all_ok else "degraded",
         neo4j=neo4j_ok,
         redis=redis_ok,
         ollama=ollama_ok,
+        llm_provider=provider,
     )
 
 

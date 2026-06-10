@@ -1,16 +1,22 @@
-"""Entity and relation extraction via Ollama LLM."""
+"""Entity and relation extraction via a pluggable LLM provider.
+
+The provider (Ollama or Anthropic Claude) is resolved at construction
+time via ``pipeline.llm.get_llm_provider()`` driven by the
+``KG_LLM_PROVIDER`` setting. The extractor itself is provider-agnostic:
+it sends the system + user prompts and parses the JSON response.
+"""
 
 from __future__ import annotations
 
 import json
 
-import httpx
 from pydantic import BaseModel
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from config.settings import settings
 from models.graph_node import VALID_NODE_TYPES
 from models.relation import VALID_RELATION_TYPES
+from pipeline.llm import LLMProvider, get_llm_provider
 from utils.logger import logger
 
 # ── Result models ────────────────────────────────────────────────────
@@ -119,12 +125,10 @@ Output:
 # ── Extractor class ──────────────────────────────────────────────────
 
 class EntityExtractor:
-    """Extracts entities and relations from text chunks using Ollama."""
+    """Extracts entities and relations from text chunks via an LLM provider."""
 
-    def __init__(self) -> None:
-        self.base_url = settings.OLLAMA_BASE_URL
-        # Use dedicated extraction model if configured, otherwise fall back to LLM model.
-        self.model = settings.OLLAMA_EXTRACTION_MODEL or settings.OLLAMA_LLM_MODEL
+    def __init__(self, provider: LLMProvider | None = None) -> None:
+        self._provider = provider or get_llm_provider()
 
     async def extract(self, chunk: str, context: str = "") -> ExtractionResult:
         """Extract entities and relations from a text chunk.
@@ -163,19 +167,5 @@ class EntityExtractor:
         reraise=True,
     )
     async def _call_llm(self, user_content: str) -> str:
-        """Call the Ollama chat endpoint and return the raw message content."""
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(
-                f"{self.base_url}/api/chat",
-                json={
-                    "model": self.model,
-                    "messages": [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": user_content},
-                    ],
-                    "stream": False,
-                    "format": "json",
-                },
-            )
-            response.raise_for_status()
-            return response.json()["message"]["content"]
+        """Delegate the chat call to the configured LLM provider."""
+        return await self._provider.chat_json(SYSTEM_PROMPT, user_content)
