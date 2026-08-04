@@ -1,4 +1,4 @@
-"""Tests for the LLM provider abstraction (Ollama + Anthropic + factory)."""
+"""Tests for the LLM provider abstraction (llama.cpp + Ollama + Anthropic + factory)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import pytest
 from config.settings import settings
 from pipeline.llm.anthropic_provider import AnthropicProvider, _strip_code_fences
 from pipeline.llm.factory import get_llm_provider
+from pipeline.llm.llamacpp_provider import LlamaCppProvider
 from pipeline.llm.ollama_provider import OllamaProvider
 
 
@@ -94,7 +95,13 @@ def test_anthropic_provider_rejects_missing_key(monkeypatch) -> None:
         AnthropicProvider()
 
 
-def test_factory_returns_ollama_by_default(monkeypatch) -> None:
+def test_factory_returns_llamacpp_by_default() -> None:
+    """The shipped default is the self-hosted inference server."""
+    assert settings.KG_LLM_PROVIDER == "llamacpp"
+    assert isinstance(get_llm_provider(), LlamaCppProvider)
+
+
+def test_factory_returns_ollama_when_configured(monkeypatch) -> None:
     monkeypatch.setattr(settings, "KG_LLM_PROVIDER", "ollama")
     assert isinstance(get_llm_provider(), OllamaProvider)
 
@@ -105,6 +112,34 @@ def test_factory_returns_anthropic_when_configured(monkeypatch) -> None:
     with patch("pipeline.llm.anthropic_provider.AsyncAnthropic"):
         provider = get_llm_provider()
     assert isinstance(provider, AnthropicProvider)
+
+
+@pytest.mark.asyncio
+async def test_llamacpp_provider_calls_openai_chat_endpoint(mock_llamacpp_client) -> None:
+    """LlamaCppProvider POSTs the OpenAI shape and returns the message content."""
+    provider = LlamaCppProvider(base_url="http://inference:8080", model="qwen3.5-9b")
+    result = await provider.chat_json("sys", "user")
+
+    assert result == '{"entities": [], "relations": []}'
+    call = mock_llamacpp_client.post.await_args
+    assert call.args[0] == "http://inference:8080/v1/chat/completions"
+    payload = call.kwargs["json"]
+    assert payload["model"] == "qwen3.5-9b"
+    assert payload["messages"][0] == {"role": "system", "content": "sys"}
+    assert payload["messages"][1] == {"role": "user", "content": "user"}
+    # Grammar-constrained JSON: the caller does a bare json.loads on this.
+    assert payload["response_format"] == {"type": "json_object"}
+    assert payload["temperature"] == 0
+
+
+@pytest.mark.asyncio
+async def test_llamacpp_provider_falls_back_to_llm_model(monkeypatch, mock_llamacpp_client) -> None:
+    """An empty LLAMACPP_EXTRACTION_MODEL means 'use the chat model'."""
+    monkeypatch.setattr(settings, "LLAMACPP_EXTRACTION_MODEL", "")
+    monkeypatch.setattr(settings, "LLAMACPP_LLM_MODEL", "qwen3.6-35b")
+    provider = LlamaCppProvider()
+    await provider.chat_json("sys", "user")
+    assert mock_llamacpp_client.post.await_args.kwargs["json"]["model"] == "qwen3.6-35b"
 
 
 def test_factory_rejects_unknown_provider(monkeypatch) -> None:

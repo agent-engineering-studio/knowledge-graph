@@ -2,12 +2,15 @@
 
 The extraction stage of the pipeline calls an LLM to convert text chunks
 into structured JSON. The provider is pluggable so the same pipeline can
-run against a local Ollama model, a hosted Anthropic Claude model, or
-future providers without touching the call sites.
+run against the self-hosted llama.cpp server (the default), a local Ollama
+model, or a hosted Anthropic Claude model, without touching the call sites.
 
-Embeddings are NOT covered by this abstraction — they remain wired to
-``OLLAMA_EMBEDDING_MODEL`` via ``pipeline.embedder`` because the vector
-index is sized to that model's output (768 dims for ``nomic-embed-text``).
+Embeddings are NOT covered by this abstraction: they are selected on their
+own by ``EMBEDDING_PROVIDER`` in ``pipeline.embedder``. The split is
+deliberate — extraction can be swapped freely, embeddings cannot, because
+the Redis index is sized to the model's output width (1024 for
+``Qwen3-Embedding-0.6B``, 768 for ``nomic-embed-text``) and changing it
+means rebuilding the index and re-ingesting every document.
 """
 
 from __future__ import annotations

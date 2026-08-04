@@ -12,8 +12,14 @@ from pipeline.ingest import IngestionPipeline, IngestOptions
 
 
 @pytest.mark.asyncio
-async def test_ingest_txt_file(mock_ollama_client, mock_neo4j_driver, mock_redis_client) -> None:
-    """Ingestion of a plain text file should produce chunks."""
+async def test_ingest_txt_file(
+    mock_llamacpp_client, mock_neo4j_driver, mock_redis_client
+) -> None:
+    """Ingestion of a plain text file should produce chunks.
+
+    Runs against the shipped default (llama.cpp for both extraction and
+    embeddings), so this covers the configuration that actually ships.
+    """
     # Create a temp txt file
     with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write("Redis is great. Neo4j is great. Ollama is great.")

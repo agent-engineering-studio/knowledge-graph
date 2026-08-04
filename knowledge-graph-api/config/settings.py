@@ -15,13 +15,40 @@ class Settings(BaseSettings):
     # Redis (Vector Store)
     REDIS_URL: str = "redis://localhost:6379"
     REDIS_INDEX_NAME: str = "kg_vectors"
-    REDIS_VECTOR_DIM: int = 768
+    # Must match the output width of EMBEDDING_PROVIDER's model:
+    #   llamacpp + Qwen3-Embedding-0.6B → 1024  (measured, not declared)
+    #   ollama   + nomic-embed-text     →  768
+    # Changing this invalidates an existing index — see RedisVectorStore.create_index,
+    # which refuses to run against an index built at a different width.
+    REDIS_VECTOR_DIM: int = 1024
 
     # LLM provider selection for the extraction stage.
-    # "ollama" (default) keeps the legacy local-inference behaviour.
-    # "anthropic" routes extraction to Claude (Haiku by default).
-    # Embeddings always go to Ollama regardless of this setting.
-    KG_LLM_PROVIDER: str = "ollama"
+    # "llamacpp" (default) → the self-hosted llama.cpp inference server.
+    # "ollama"             → the legacy local-inference behaviour.
+    # "anthropic"          → Claude (Haiku by default), opt-in.
+    KG_LLM_PROVIDER: str = "llamacpp"
+
+    # Embeddings are selected separately from extraction: they are the one
+    # thing that cannot be swapped freely, because the vector index is sized
+    # to the model's output width.
+    # "llamacpp" (default) or "ollama".
+    EMBEDDING_PROVIDER: str = "llamacpp"
+
+    # llama.cpp / llama-swap — OpenAI-compatible, self-hosted.
+    # Chat and embeddings are two separate servers on purpose: embeddings must
+    # answer in milliseconds and cannot sit behind a model swap that takes
+    # minutes.
+    LLAMACPP_BASE_URL: str = "http://localhost:8080"
+    LLAMACPP_LLM_MODEL: str = "qwen3.5-9b"
+    # Empty → falls back to LLAMACPP_LLM_MODEL.
+    LLAMACPP_EXTRACTION_MODEL: str = ""
+    LLAMACPP_EMBEDDING_BASE_URL: str = "http://localhost:8081"
+    LLAMACPP_EMBEDDING_MODEL: str = "qwen3-embedding"
+    # Set only if llama-server was started with --api-key.
+    LLAMACPP_API_KEY: str = ""
+    # A request arriving mid-swap waits for the load to finish; the 17.7 GB
+    # batch model needs ~2 minutes from spinning disk just to reach VRAM.
+    LLAMACPP_TIMEOUT_SECONDS: float = 600.0
 
     # Ollama (Inference API locale)
     OLLAMA_BASE_URL: str = "http://localhost:11434"

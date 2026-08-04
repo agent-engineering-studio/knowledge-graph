@@ -122,9 +122,21 @@ services:
       NEO4J_USER: "${NEO4J_USER:-neo4j}"
       NEO4J_PASSWORD: "${NEO4J_PASSWORD:-password}"
       REDIS_URL: "redis://redis:6379"
+      # Default engine: self-hosted llama.cpp. REDIS_VECTOR_DIM must match the
+      # embedding model's width (1024 for Qwen3-Embedding-0.6B).
+      KG_LLM_PROVIDER: "${KG_LLM_PROVIDER:-llamacpp}"
+      EMBEDDING_PROVIDER: "${EMBEDDING_PROVIDER:-llamacpp}"
+      REDIS_VECTOR_DIM: "${REDIS_VECTOR_DIM:-1024}"
+      LLAMACPP_BASE_URL: "${LLAMACPP_BASE_URL:-http://host.docker.internal:8080}"
+      LLAMACPP_LLM_MODEL: "${LLAMACPP_LLM_MODEL:-qwen3.5-9b}"
+      LLAMACPP_EMBEDDING_BASE_URL: "${LLAMACPP_EMBEDDING_BASE_URL:-http://host.docker.internal:8081}"
+      LLAMACPP_EMBEDDING_MODEL: "${LLAMACPP_EMBEDDING_MODEL:-qwen3-embedding}"
+      # Only used with KG_LLM_PROVIDER/EMBEDDING_PROVIDER=ollama.
       OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
       OLLAMA_LLM_MODEL: "${OLLAMA_LLM_MODEL:-llama3}"
       OLLAMA_EMBEDDING_MODEL: "${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       neo4j:
         condition: service_healthy
