@@ -60,10 +60,60 @@ class RedisVectorStore:
             await self._client.ft(self._index_name).create_index(
                 schema, definition=definition
             )
-            logger.info("redis_index_created", index=self._index_name)
+            logger.info(
+                "redis_index_created",
+                index=self._index_name,
+                dim=settings.REDIS_VECTOR_DIM,
+            )
+            return
         except Exception:
-            # Index already exists
+            # Index already exists — the only expected failure here.
             logger.debug("redis_index_exists", index=self._index_name)
+
+        # An index built at a different width does NOT fail here: creation is a
+        # no-op and every later KNN query fails, or worse returns nonsense. So
+        # check the width explicitly and refuse to run on a mismatch.
+        existing = await self._existing_vector_dim()
+        if existing is not None and existing != settings.REDIS_VECTOR_DIM:
+            raise RuntimeError(
+                f"Redis index {self._index_name!r} was built with DIM={existing}, "
+                f"but REDIS_VECTOR_DIM={settings.REDIS_VECTOR_DIM}. Embeddings from "
+                "different models are not interchangeable: the index has to be "
+                "rebuilt and every document re-ingested.\n"
+                f"  redis-cli FT.DROPINDEX {self._index_name} DD\n"
+                "then re-run the ingestion pipeline."
+            )
+
+    async def _existing_vector_dim(self) -> int | None:
+        """Return the vector width of the live index, or None if undetectable.
+
+        ``FT.INFO`` attribute rows differ across redis-py and Redis Stack
+        versions (flat list vs mapping, bytes vs str), so this scans for the
+        key/value pair rather than indexing a fixed position. Undetectable is
+        not an error: it must not block startup on a shape we don't recognise.
+        """
+        try:
+            info = await self._client.ft(self._index_name).info()
+        except Exception:  # noqa: BLE001 — pragma: no cover
+            # Deliberately broad: this is a best-effort safety check, and no
+            # failure to introspect may block startup.
+            return None
+
+        def _norm(value: object) -> str:
+            return (
+                value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
+            ).lower()
+
+        attributes = info.get("attributes") if isinstance(info, dict) else None
+        for attr in attributes or []:
+            row = list(attr) if isinstance(attr, (list, tuple)) else []
+            for i, item in enumerate(row[:-1]):
+                if _norm(item) == "dim":
+                    try:
+                        return int(_norm(row[i + 1]))
+                    except ValueError:
+                        return None
+        return None
 
     # ── CRUD ─────────────────────────────────────────────────────────
 
@@ -110,7 +160,7 @@ class RedisVectorStore:
         """Run a KNN vector similarity search.
 
         Args:
-            query_vector: The 768-D query embedding.
+            query_vector: The query embedding, of settings.REDIS_VECTOR_DIM dims.
             top_k: Number of results to return.
             namespace: Optional thread_id filter.
 

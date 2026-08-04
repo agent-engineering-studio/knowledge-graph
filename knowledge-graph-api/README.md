@@ -30,10 +30,45 @@ Handles document ingestion pipeline, Redis vector store, Neo4j graph database an
 | Data models | Pydantic v2 + pydantic-settings |
 | Graph DB | Neo4j 5.18 (async driver) |
 | Vector store | Redis Stack (RedisSearch + RedisJSON) |
-| LLM / Embedding | Ollama (llama3 + nomic-embed-text) |
+| LLM / Embedding | llama.cpp self-hosted (qwen3.5-9b + Qwen3-Embedding-0.6B, 1024 dim). Ollama e Claude selezionabili via `KG_LLM_PROVIDER` / `EMBEDDING_PROVIDER` |
 | Logging | structlog (JSON in prod, console in dev) |
 | Testing | pytest + pytest-asyncio + pytest-mock |
 | Linting | ruff |
+
+---
+
+## ⚠️ Migrazione: gli embedding passano a 1024 dimensioni
+
+Il provider predefinito è ora il **server di inferenza llama.cpp self-hosted**.
+Per l'estrazione il cambio è trasparente. Per gli **embedding no**:
+
+| | prima | ora |
+| --- | --- | --- |
+| provider | Ollama | llama.cpp |
+| modello | `nomic-embed-text` | `Qwen3-Embedding-0.6B-Q8_0` |
+| dimensioni | 768 | **1024** |
+
+Vettori prodotti da modelli diversi non sono confrontabili, e l'indice Redis è
+dimensionato sull'ampiezza del modello. **Un'installazione con dati esistenti
+va reindicizzata:**
+
+```bash
+redis-cli FT.DROPINDEX kg_vectors DD    # DD cancella anche i documenti
+# poi rieseguire l'ingestione di tutti i documenti
+```
+
+Non serve ricordarselo: `RedisVectorStore.create_index` confronta la larghezza
+dell'indice vivo con `REDIS_VECTOR_DIM` e **si rifiuta di partire** su
+disallineamento, stampando il comando qui sopra. Prima non lo faceva — la
+creazione era un no-op silenzioso e il disallineamento emergeva come query che
+non restituivano nulla.
+
+Per restare su Ollama senza reindicizzare, basta dichiararlo:
+
+```bash
+EMBEDDING_PROVIDER=ollama
+REDIS_VECTOR_DIM=768
+```
 
 ---
 
@@ -144,7 +179,8 @@ Document
   [1] File Routing        → MIME type detection (PDF / DOCX / TXT)
   [2] Content Extraction  → raw text + page count
   [3] Text Chunking       → 1024-char chunks, 128-char overlap
-  [4] Embedding           → 768-D vectors via Ollama (nomic-embed-text)
+  [4] Embedding           → 1024-D vectors via llama.cpp (Qwen3-Embedding-0.6B),
+                            l'intero batch in una sola richiesta
   [5] Deduplication       → SHA-256 hash, skip existing chunks
   [6] Entity Extraction   → LLM extracts entities and relations
   [7] Vector Storage      → upsert into Redis (RedisSearch)

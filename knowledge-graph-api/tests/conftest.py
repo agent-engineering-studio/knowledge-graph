@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from config.settings import settings
 from models.base import VectorDocument
 from models.graph_node import GraphNode
 from models.relation import Relation
@@ -152,4 +153,47 @@ def mock_redis_client():
         client.aclose = AsyncMock()
 
         mock_from_url.return_value = client
+        yield client
+
+
+@pytest.fixture
+def mock_llamacpp_client(monkeypatch):
+    """Mock for the llama.cpp OpenAI-compatible endpoints via httpx.
+
+    Embeddings answer with the OpenAI shape and 1024 dims (the measured width
+    of Qwen3-Embedding-0.6B), one row per input. Rows are returned in
+    DELIBERATELY SHUFFLED order with explicit ``index`` fields, so a caller
+    that trusts positional order instead of the index fails the test.
+    """
+    monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "llamacpp")
+    monkeypatch.setattr(settings, "KG_LLM_PROVIDER", "llamacpp")
+
+    with patch("httpx.AsyncClient") as mock_cls:
+        client = AsyncMock()
+
+        def _post(url, **kwargs):
+            payload = kwargs.get("json") or {}
+            response = MagicMock()
+            response.status_code = 200
+            response.raise_for_status = MagicMock()
+            if url.endswith("/v1/embeddings"):
+                items = payload.get("input") or []
+                rows = [
+                    {"index": i, "embedding": [float(i) / 100] * 1024}
+                    for i in range(len(items))
+                ]
+                response.json.return_value = {"data": list(reversed(rows))}
+            else:
+                response.json.return_value = {
+                    "choices": [
+                        {"message": {"content": '{"entities": [], "relations": []}'}}
+                    ]
+                }
+            return response
+
+        client.post = AsyncMock(side_effect=_post)
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=False)
+
+        mock_cls.return_value = client
         yield client

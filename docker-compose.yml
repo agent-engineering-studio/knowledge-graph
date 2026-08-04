@@ -119,11 +119,18 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
-    # OLLAMA_BASE_URL is read from .env:
+    # Default engine: the self-hosted llama.cpp server on the host, reached via
+    # host.docker.internal — chat on :8080 (llama-swap), embeddings on :8081.
+    # Both are read from .env (LLAMACPP_BASE_URL / LLAMACPP_EMBEDDING_BASE_URL).
+    #
+    # OLLAMA_BASE_URL only matters with KG_LLM_PROVIDER/EMBEDDING_PROVIDER=ollama:
     #   default prod  → http://host.docker.internal:11434  (Ollama on host)
     #   profile gpu   → http://ollama-gpu:11434
     #   profile cpu   → http://ollama-cpu:11434
     env_file: .env
+    # host.docker.internal is not resolvable on Linux without this.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       neo4j:
         condition: service_healthy

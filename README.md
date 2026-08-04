@@ -129,7 +129,7 @@ Data flows through three main paths:
 | **Vector Store** | Redis for AI (RedisSearch + RedisJSON) | latest |
 | **LLM Inference** | Ollama (local, no API key) | latest |
 | **LLM Model** | Llama 3 | latest |
-| **Embedding Model** | nomic-embed-text (768 dim) | latest |
+| **Embedding Model** | Qwen3-Embedding-0.6B (1024 dim) via llama.cpp | Q8_0 |
 | **REST API** | FastAPI + uvicorn | 0.115+ |
 | **Data Models** | Pydantic v2 + pydantic-settings | 2.7+ |
 | **Multi-Agent** | Microsoft Agent Framework (MAF) | latest |
@@ -837,7 +837,7 @@ cp .env.example .env
 | --- | --- | --- |
 | `REDIS_URL` | `redis://redis:6379` | Connection URL (use `localhost` for local dev) |
 | `REDIS_INDEX_NAME` | `kg_vectors` | Vector index name |
-| `REDIS_VECTOR_DIM` | `768` | Vector dimension (depends on embedding model) |
+| `REDIS_VECTOR_DIM` | `1024` | Vector dimension — **must** match the embedding model (1024 Qwen3-Embedding, 768 nomic-embed-text). Cambiarlo impone il rebuild dell'indice |
 
 ### Ollama
 
@@ -845,7 +845,11 @@ cp .env.example .env
 | --- | --- | --- |
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | Ollama URL (use `localhost` for local dev) |
 | `OLLAMA_LLM_MODEL` | `llama3` | Text generation model |
-| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model (768 dim) |
+| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model (768 dim), solo con `EMBEDDING_PROVIDER=ollama` |
+| `KG_LLM_PROVIDER` | `llamacpp` | Estrazione: `llamacpp` / `ollama` / `anthropic` |
+| `EMBEDDING_PROVIDER` | `llamacpp` | Embedding: `llamacpp` / `ollama` |
+| `LLAMACPP_BASE_URL` | `http://localhost:8080` | llama-swap, chat compatibile OpenAI |
+| `LLAMACPP_EMBEDDING_BASE_URL` | `http://localhost:8081` | Server embedding dedicato |
 
 ### Chunking
 
